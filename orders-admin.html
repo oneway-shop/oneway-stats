@@ -179,6 +179,8 @@
   .bub--in { align-self:flex-start; background:#fff; border:1px solid var(--line); color:var(--ink); border-bottom-left-radius:5px; }
   .bub--out { align-self:flex-end; background:var(--burgundy); color:#fbf1e9; border-bottom-right-radius:5px; }
   .bub__t { display:block; font-size:10.5px; opacity:.65; margin-top:4px; }
+  .bub__img { display:block; max-width:100%; border-radius:12px; margin-bottom:4px; }
+  .bub__del { float:left; border:0; background:transparent; color:inherit; opacity:.55; font-size:15px; line-height:1; padding:0 2px; cursor:pointer; }
   .composer { display:flex; gap:8px; padding:8px 2px 4px; }
   .composer__in { flex:1; height:46px; border-radius:999px; border:1.5px solid var(--line); background:#fff; padding:0 16px; font-family:inherit; font-size:15px; color:var(--ink); }
   .composer__send { height:46px; padding:0 20px; border:0; border-radius:999px; background:var(--burgundy); color:#fbf1e9; font-family:inherit; font-weight:800; font-size:14px; cursor:pointer; }
@@ -251,7 +253,7 @@
 </nav>
 <script>
 (function () {
-  var EP = "https://script.google.com/macros/s/AKfycbwn9xVfainn4fxjMRmVZD_z7QHGlSoyvnFn1hItcyb7XoS7pcBwmR2ToLebnQRtLOkiyg/exec";
+  var EP = "https://script.google.com/macros/s/AKfycbzzq4Yw2QwVg-DjM3QbfZ4hLL9PVN-738RqICQL_MriKRS6IRGelFPLz6-FfUks1Vm8yQ/exec";
   var STATES = ["اتسجل", "بيتجهز", "اتشحن", "اتسلم", "اتلغى"];
   var code = "";
   var cbId = 0;
@@ -412,10 +414,11 @@
       var initial = title.charAt(0) || "#";
       var last = String(c.last.x || "");
       if (c.last.from === "المحل") last = "أنت: " + last;
+      var pv = String(last).replace(/^\[img\]\s*\S+/, "📷 صورة");
       return '<button class="conv" type="button" data-ph="' + esc(c.ph) + '">' +
         '<span class="conv__av">' + esc(initial) + '</span>' +
         '<span class="conv__mid"><span class="conv__name">' + esc(title) + '</span>' +
-        '<span class="conv__last">' + esc(last) + '</span></span>' +
+        '<span class="conv__last">' + esc(pv) + '</span></span>' +
         '<span class="conv__end"><span class="conv__time">' + esc(shortTime(c.last.t)) + '</span>' +
         (c.unread ? '<span class="conv__badge">' + c.unread + '</span>' : "") + '</span>' +
       '</button>';
@@ -429,7 +432,10 @@
       '<span class="thread__who">' + esc(title) + '</span></div>' +
       '<div class="bubbles" id="bubbles">' + c.msgs.map(function (m) {
         var mine = m.from === "المحل";
-        return '<div class="bub ' + (mine ? "bub--out" : "bub--in") + '">' + esc(m.x) +
+        var bx = esc(m.x), im = String(m.x || "").match(/^\[img\]\s*(\S+)/);
+        if (im) bx = '<img class="bub__img" src="' + esc(im[1]) + '" alt="صورة" loading="lazy">';
+        var delb = m.i ? '<button type="button" class="bub__del" data-del-row="' + esc(m.i) + '" aria-label="امسح">×</button>' : "";
+        return '<div class="bub ' + (mine ? "bub--out" : "bub--in") + '">' + bx + delb +
           '<span class="bub__t">' + esc(shortTime(m.t)) + '</span></div>';
       }).join("") + '</div>' +
       '<div class="composer"><input class="composer__in" id="thIn" type="text" placeholder="اكتب رد…">' +
@@ -485,6 +491,17 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest("#retryMsgs")) { loadMsgs(); return; }
+    var drow = t.closest("[data-del-row]");
+    if (drow) {
+      var rw = drow.getAttribute("data-del-row");
+      if (!rw) return;
+      if (!window.confirm("تمسح الرسالة دي؟")) return;
+      drow.disabled = true;
+      api({ code: code, action: "amdelete", row: rw }).then(function (res) {
+        if (res && res.ok === true) { loadMsgs(); } else { drow.disabled = false; }
+      }).catch(function () { drow.disabled = false; });
+      return;
+    }
     var back = t.closest("#thBack");
     if (back) { OPEN_PH = null; renderConvs(); return; }
     var conv = t.closest(".conv");
