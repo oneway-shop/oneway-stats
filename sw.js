@@ -20,6 +20,8 @@ self.addEventListener("fetch", function (e) {
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
+  /* المسار الجديد للتطبيق ليه سيرفس ووركر خاص — منلمسوش */
+  if (url.pathname.indexOf("/oneway-stats/app/") === 0) return;
   if (req.mode === "navigate") {
     e.respondWith(fetch(new Request(req.url, { cache: "reload" })).then(function (res) {
       if (res && res.status === 200) {
