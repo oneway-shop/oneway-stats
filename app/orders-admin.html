@@ -777,9 +777,7 @@
     });
     if (navigator.serviceWorker.controller) {
       navigator.serviceWorker.addEventListener("controllerchange", function () {
-        if (busy) return;
-        if (!hadController) { hadController = true; return; }
-        show("فيه تحديث جديد للتطبيق");
+        hadController = true;
       });
     }
     var regp = navigator.serviceWorker.register ? navigator.serviceWorker.register("sw.js") : Promise.resolve(null);
