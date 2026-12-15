@@ -251,7 +251,7 @@
 </nav>
 <script>
 (function () {
-  var EP = "https://script.google.com/macros/s/AKfycby9aCOfmmBmqaGC1FaqisPcqagukU8kiVID5a7HPegWqh8_b72VUnqqR2QKAR8XU8KMDQ/exec";
+  var EP = "https://script.google.com/macros/s/AKfycbwuVE4IH64rPPVV1ThuqhTawIFBkfuxUpH5uBmTpDbdO4JxFYOWv7wHoZm5XUCvac_RVw/exec";
   var STATES = ["اتسجل", "بيتجهز", "اتشحن", "اتسلم", "اتلغى"];
   var code = "";
   var cbId = 0;
@@ -312,7 +312,7 @@
         (items ? '<div class="items">' + items + '</div>' : "") +
         '<div class="total"><span class="total__k">الشحن ' + esc(o.ship) + ' ج.م</span><span class="total__v">' + esc(o.total) + ' ج.م</span></div>' +
         (o.note ? '<div class="note-line">ملاحظة: ' + esc(o.note) + '</div>' : "") +
-        (o.st === 'اتلغى' ? '<button class="odel" type="button" data-adel="' + esc(o.no) + '">حذف الطلب</button>' : '') +
+        '<button class="odel" type="button" data-adel="' + esc(o.no) + '">حذف الطلب</button>' +
         '<div class="acts">' + STATES.map(function (s) {
           return '<button type="button" data-set="' + esc(s) + '" aria-pressed="' + (s === o.st) + '">' + esc(s) + '</button>';
         }).join("") + '</div>' +
