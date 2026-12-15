@@ -1,5 +1,5 @@
 /* طلبات Oneway — service worker بسيط */
-var CACHE = "oneway-admin-v1";
+var CACHE = "oneway-admin-v2";
 var SHELL = ["./", "index.html", "manifest.json"];
 
 self.addEventListener("install", function (e) {
@@ -39,4 +39,8 @@ self.addEventListener("fetch", function (e) {
       return res;
     }).catch(function () { return hit; });
   }));
+});
+
+self.addEventListener("message", function (e) {
+  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
