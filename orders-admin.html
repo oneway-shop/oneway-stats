@@ -251,7 +251,7 @@
 </nav>
 <script>
 (function () {
-  var EP = "https://script.google.com/macros/s/AKfycbwuVE4IH64rPPVV1ThuqhTawIFBkfuxUpH5uBmTpDbdO4JxFYOWv7wHoZm5XUCvac_RVw/exec";
+  var EP = "https://script.google.com/macros/s/AKfycbwn9xVfainn4fxjMRmVZD_z7QHGlSoyvnFn1hItcyb7XoS7pcBwmR2ToLebnQRtLOkiyg/exec";
   var STATES = ["اتسجل", "بيتجهز", "اتشحن", "اتسلم", "اتلغى"];
   var code = "";
   var cbId = 0;
@@ -597,7 +597,7 @@
   var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
   var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
   var deferred = null;
-  function hidden() { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
+  function hidden() { return false; }
   function show() { if (standalone || hidden()) { bar.hidden = true; return; } bar.hidden = false; }
   if (standalone) { bar.hidden = true; return; }
   if (isSafari && hint) hint.textContent = "من زر المشاركة ← إضافة إلى الشاشة الرئيسية";
@@ -624,15 +624,8 @@
   });
   close.addEventListener("click", function () {
     bar.hidden = true;
-    try { localStorage.setItem(KEY, "1"); } catch (e) {}
   });
   btn.disabled = false;
-  if (navigator.getInstalledRelatedApps) {
-    navigator.getInstalledRelatedApps().then(function (apps) {
-      if (apps && apps.length) { bar.hidden = true; }
-    }).catch(function () {});
-  }
-
   setTimeout(function () {
     btn.disabled = false;
     show();
