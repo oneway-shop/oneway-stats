@@ -1,5 +1,5 @@
 /* طلبات Oneway — service worker بسيط */
-var CACHE = "oneway-admin-v2";
+var CACHE = "oneway-admin-v3";
 var SHELL = ["./", "index.html", "manifest.json"];
 
 self.addEventListener("install", function (e) {
@@ -21,12 +21,16 @@ self.addEventListener("fetch", function (e) {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put("index.html", copy); });
+    e.respondWith(fetch(new Request(req.url, { cache: "reload" })).then(function (res) {
+      if (res && res.status === 200) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req.url, copy); });
+      }
       return res;
     }).catch(function () {
-      return caches.match("index.html").then(function (hit) { return hit || caches.match("./"); });
+      return caches.match(req.url).then(function (hit) {
+        return hit || caches.match("index.html").then(function (h2) { return h2 || caches.match("./"); });
+      });
     }));
     return;
   }
