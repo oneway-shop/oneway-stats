@@ -627,6 +627,12 @@
     try { localStorage.setItem(KEY, "1"); } catch (e) {}
   });
   btn.disabled = false;
+  if (navigator.getInstalledRelatedApps) {
+    navigator.getInstalledRelatedApps().then(function (apps) {
+      if (apps && apps.length) { bar.hidden = true; }
+    }).catch(function () {});
+  }
+
   setTimeout(function () {
     btn.disabled = false;
     show();
