@@ -194,6 +194,8 @@
   .installbar__close { flex:none; border:0; background:transparent; color:var(--muted); font-size:18px; line-height:1; padding:4px 2px; cursor:pointer; }
   .order--del { opacity:.72; }
   .delmark { margin-top:8px; font-size:12px; font-weight:700; color:#9b2b20; background:#f8e2df; border-radius:10px; padding:6px 10px; text-align:center; }
+  .odel { display:block; width:100%; margin:12px 0 2px; border:1px solid rgba(155,43,32,.35); background:#fff; color:#9b2b20; border-radius:14px; padding:10px; font-family:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+  .odel[disabled] { opacity:.6; }
 </style>
 </head>
 <body>
@@ -249,7 +251,7 @@
 </nav>
 <script>
 (function () {
-  var EP = "https://script.google.com/macros/s/AKfycbwpvyx208L8YDtuJ8RPMvz1mhYzcB7rSabgOtIqS344ryor6Z0F5MUr73maFx2cO0KMuA/exec";
+  var EP = "https://script.google.com/macros/s/AKfycby9aCOfmmBmqaGC1FaqisPcqagukU8kiVID5a7HPegWqh8_b72VUnqqR2QKAR8XU8KMDQ/exec";
   var STATES = ["اتسجل", "بيتجهز", "اتشحن", "اتسلم", "اتلغى"];
   var code = "";
   var cbId = 0;
@@ -310,6 +312,7 @@
         (items ? '<div class="items">' + items + '</div>' : "") +
         '<div class="total"><span class="total__k">الشحن ' + esc(o.ship) + ' ج.م</span><span class="total__v">' + esc(o.total) + ' ج.م</span></div>' +
         (o.note ? '<div class="note-line">ملاحظة: ' + esc(o.note) + '</div>' : "") +
+        (o.st === 'اتلغى' ? '<button class="odel" type="button" data-adel="' + esc(o.no) + '">حذف الطلب</button>' : '') +
         '<div class="acts">' + STATES.map(function (s) {
           return '<button type="button" data-set="' + esc(s) + '" aria-pressed="' + (s === o.st) + '">' + esc(s) + '</button>';
         }).join("") + '</div>' +
@@ -550,6 +553,25 @@
     });
   });
 
+  var listEl = document.getElementById("list");
+  if (listEl) listEl.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("[data-adel]") : null;
+    if (!b) return;
+    var no = b.getAttribute("data-adel");
+    if (!confirm("تحذف الطلب " + no + " من القايمة؟ الصف هيفضل في الشيت معلّم إنه اتشال.")) return;
+    b.disabled = true; b.textContent = "بنحذف…";
+    api({ code: code, action: "adel", order: no }).then(function (d) {
+      if (!d || d.ok !== true) throw new Error("bad");
+      var card = b.closest(".order");
+      if (card) card.remove();
+      var cnt = document.getElementById("count");
+      if (cnt) { var left = document.querySelectorAll(".order").length; cnt.innerHTML = "<b>" + left + "</b> طلب"; }
+      setNote(document.getElementById("msg"), "الطلب " + no + " اتشال من القايمة، والصف لسه في الشيت معلّم.", "ok");
+    }).catch(function () {
+      b.disabled = false; b.textContent = "حذف الطلب";
+      setNote(document.getElementById("msg"), "مقدرناش نحذف الطلب — جرب تاني.", "net");
+    });
+  });
   var lo = document.getElementById("logout");
   if (lo) lo.addEventListener("click", function () {
     code = "";
