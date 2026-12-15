@@ -221,6 +221,16 @@
 
 </div>
 
+<nav class="tabbar" id="tabbar" aria-label="تنقل" hidden>
+  <button class="tabbar__b is-on" id="tabOrders" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 6.4h14.8M4.6 12h14.8M4.6 17.6h9.8"/></svg>
+    <span>الطلبات</span>
+  </button>
+  <button class="tabbar__b" id="tabMsgs" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 6.4h15.6v9.4H12l-4.6 3.6v-3.6H4.2z"/></svg>
+    <span>الرسايل</span>
+  </button>
+</nav>
 <script>
 (function () {
   var EP = "https://script.google.com/macros/s/AKfycbxgMJyo6wxcafB2pR-Zv6Fnnu6BbuKpyXw75n9rgcf8pA0J-TrCSRHupVQEB6Zpqlzuyw/exec";
@@ -321,14 +331,15 @@
 
   /* ---------- الرسايل ---------- */
   var msgsBox = document.getElementById("msgs");
-  var tabO = document.getElementById("tabOrders"), tabM = document.getElementById("tabMsgs");
+  
 
   function showTab(which) {
     var orders = which === "orders";
     document.getElementById("list").hidden = !orders;
     msgsBox.hidden = orders;
-    tabO.classList.toggle("is-on", orders);
-    tabM.classList.toggle("is-on", !orders);
+    var tO = document.getElementById("tabOrders"), tM = document.getElementById("tabMsgs");
+    if (tO) tO.classList.toggle("is-on", orders);
+    if (tM) tM.classList.toggle("is-on", !orders);
     if (!orders) loadMsgs();
   }
 
@@ -451,8 +462,9 @@
     });
   });
 
-  tabO.addEventListener("click", function () { showTab("orders"); });
-  tabM.addEventListener("click", function () { showTab("msgs"); });
+  var bO = document.getElementById("tabOrders"), bM = document.getElementById("tabMsgs");
+  if (bO) bO.addEventListener("click", function () { showTab("orders"); });
+  if (bM) bM.addEventListener("click", function () { showTab("msgs"); });
 
   document.getElementById("reload").addEventListener("click", function () {
     var msg = document.getElementById("msg");
@@ -535,15 +547,5 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 }
 </script>
-<nav class="tabbar" id="tabbar" aria-label="تنقل" hidden>
-  <button class="tabbar__b is-on" id="tabOrders" type="button">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 6.4h14.8M4.6 12h14.8M4.6 17.6h9.8"/></svg>
-    <span>الطلبات</span>
-  </button>
-  <button class="tabbar__b" id="tabMsgs" type="button">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 6.4h15.6v9.4H12l-4.6 3.6v-3.6H4.2z"/></svg>
-    <span>الرسايل</span>
-  </button>
-</nav>
 </body>
 </html>
