@@ -187,6 +187,7 @@
   .composer__in { flex:1; height:46px; border-radius:999px; border:1.5px solid var(--line); background:#fff; padding:0 16px; font-family:inherit; font-size:15px; color:var(--ink); }
   .composer__send { height:46px; padding:0 20px; border:0; border-radius:999px; background:var(--burgundy); color:#fbf1e9; font-family:inherit; font-weight:800; font-size:14px; cursor:pointer; }
   .composer__send[disabled] { opacity:.6; }
+  .composer__photo { width:46px; height:46px; flex:none; border:1px solid var(--line); background:#fff; border-radius:999px; font-size:18px; line-height:1; cursor:pointer; }
   /* ---------- install bar ---------- */
   .installbar { position:fixed; left:8px; right:8px; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:40; display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:10px 12px; box-shadow:0 10px 26px -16px rgba(91,18,32,.7); }
   .installbar[hidden] { display:none; }
@@ -428,6 +429,36 @@
     }).join("") + "</div>";
   }
 
+  function sendImage(file, phone) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 900, w = img.width, h = img.height;
+        if (w > max || h > max) { var r = Math.min(max / w, max / h); w = Math.round(w * r); h = Math.round(h * r); }
+        var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+        cv.getContext("2d").drawImage(img, 0, 0, w, h);
+        var b64 = cv.toDataURL("image/jpeg", 0.6).split(",")[1];
+        var EPX = EP;
+        fetch(EPX, {
+          method: "POST", redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "imgup", phone: phone, mime: "image/jpeg", data: b64 })
+        }).then(function (r) { return r.text(); }).then(function (t) { return JSON.parse(t); }).then(function (res) {
+          if (!res || res.ok !== true || !res.id) throw new Error("bad");
+          return api({ code: code, action: "reply", phone: phone, text: "[img] " + res.id });
+        }).then(function () {
+          loadMsgs();
+        }).catch(function () {
+          var m = document.getElementById("msg");
+          if (m) { m.hidden = false; m.textContent = "مش قادر أبعت الصورة دلوقتي."; }
+        });
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+
   function renderThread(c) {
     var title = c.name || c.ph;
     msgsBox.innerHTML = '<div class="thread">' +
@@ -448,6 +479,8 @@
           '<span class="bub__t">' + esc(shortTime(m.t)) + tick + '</span></div>';
       }).join("") + '</div>' +
       '<div class="composer"><input class="composer__in" id="thIn" type="text" placeholder="اكتب رد…">' +
+      '<button class="composer__photo" id="thPhoto" type="button" aria-label="ابعت صورة">📷</button>' +
+      '<input type="file" id="thFile" accept="image/*" hidden>' +
       '<button class="composer__send" id="thSend" type="button">رد</button></div>' +
     '</div>';
     var b = document.getElementById("bubbles");
@@ -463,6 +496,15 @@
       b.scrollIntoView({ block: "end" });
     }
     if (c.ph) api({ code: code, action: "seen", phone: c.ph }).catch(function () {});
+    var phB = document.getElementById("thPhoto"), fi = document.getElementById("thFile");
+    if (phB && fi) {
+      phB.addEventListener("click", function () { fi.click(); });
+      fi.addEventListener("change", function () {
+        var f = fi.files && fi.files[0];
+        fi.value = "";
+        if (f && c.ph) sendImage(f, c.ph);
+      });
+    }
   }
 
   function openThread(ph) {
