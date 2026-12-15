@@ -10,6 +10,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/img/apple-touch-icon.png">
+<link rel="icon" href="/assets/img/icon-192.png" sizes="192x192" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
@@ -153,17 +156,18 @@
   var code = "";
   var cbId = 0;
 
-  function jsonp(params) {
-    return new Promise(function (res, rej) {
-      var name = "owcb" + (++cbId) + "_" + Date.now();
-      var s = document.createElement("script");
-      var t = setTimeout(function () { clean(); rej(new Error("timeout")); }, 15000);
-      function clean() { clearTimeout(t); try { delete window[name]; } catch (e) { window[name] = undefined; } if (s.parentNode) s.parentNode.removeChild(s); }
-      window[name] = function (d) { clean(); res(d); };
-      s.onerror = function () { clean(); rej(new Error("net")); };
-      var q = Object.keys(params).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]); }).join("&");
-      s.src = EP + "?" + q + "&callback=" + name;
-      document.body.appendChild(s);
+  function postAction(params) {
+    return fetch(EP, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(params),
+      redirect: "follow"
+    }).then(function (r) {
+      return r.text();
+    }).then(function (t) {
+      var d;
+      try { d = JSON.parse(t); } catch (e) { var err = new Error("badjson"); err.kind = "server"; throw err; }
+      return d;
     });
   }
 
@@ -207,7 +211,7 @@
   }
 
   function load() {
-    return jsonp({ code: code, action: "orders" }).then(function (d) {
+    return postAction({ code: code, action: "orders" }).then(function (d) {
       if (!d || d.ok !== true) {
         var err = new Error("bad");
         err.kind = (d && d.error === "code") ? "code" : "server";
@@ -258,7 +262,7 @@
     if (st === pill.getAttribute("data-st")) return;
     var msg = document.getElementById("msg");
     b.disabled = true;
-    jsonp({ code: code, action: "setstatus", no: no, status: st }).then(function (d) {
+    postAction({ code: code, action: "setstatus", no: no, status: st }).then(function (d) {
       b.disabled = false;
       if (!d || d.ok !== true) throw new Error("bad");
       pill.setAttribute("data-st", st);
@@ -278,6 +282,11 @@
     if (saved) { code = saved; document.getElementById("code").value = saved; load().catch(function () {}); }
   } catch (e) {}
 })();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
 </script>
 </body>
 </html>
