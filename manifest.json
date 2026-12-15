@@ -4,7 +4,7 @@
   "description": "لوحة طلبات متجر Oneway",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./",
+  "start_url": "./orders-admin.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -23,5 +23,6 @@
       "type": "image/png",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "./orders-admin.html"
 }
