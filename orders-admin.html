@@ -68,6 +68,18 @@
   .btn:active { background:var(--burgundy-deep); transform:scale(.99); }
   .btn[disabled] { opacity:.6; }
   .btn--ghost { background:transparent; color:var(--burgundy); border:1.5px solid rgba(91,18,32,.4); box-shadow:none; }
+  /* ---------- install ---------- */
+  .install { display:flex; flex-direction:column; align-items:center; gap:7px; margin:18px 2px 4px; }
+  .install__btn {
+    border:1.5px solid rgba(91,18,32,.22); background:#fff; color:var(--burgundy);
+    border-radius:999px; padding:9px 18px; font-family:inherit; font-size:13px;
+    font-weight:700; cursor:pointer;
+  }
+  .install__btn:active { transform:scale(.99); }
+  .install__btn[disabled] { opacity:.6; }
+  .install__btn[hidden] { display:none; }
+  .install__hint { font-size:12px; color:var(--muted); text-align:center; margin:0; }
+  .install__hint[hidden] { display:none; }
 
   .note { margin-top:12px; border-radius:14px; padding:11px 13px; font-size:13.5px; text-align:center; }
   .note--err { background:#f8e2df; color:#9b2b20; }
@@ -163,6 +175,10 @@
     <div class="list" id="list"></div>
     <div class="list" id="msgs" hidden></div>
     <div class="note" id="msg" hidden></div>
+  </div>
+  <div class="install">
+    <button class="install__btn" id="installBtn" type="button" hidden>تثبيت التطبيق</button>
+    <p class="install__hint" id="iosHint" hidden>من زر المشاركة ← إضافة إلى الشاشة الرئيسية</p>
   </div>
 
 </div>
@@ -349,6 +365,41 @@
     var saved = sessionStorage.getItem("ow-admin-code");
     if (saved) { code = saved; document.getElementById("code").value = saved; load().catch(function () {}); }
   } catch (e) {}
+})();
+</script>
+<script>
+(function () {
+  var btn = document.getElementById("installBtn");
+  var hint = document.getElementById("iosHint");
+  if (!btn) return;
+  var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  if (standalone) { btn.hidden = true; hint.hidden = true; return; }
+  var ua = navigator.userAgent || "";
+  var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+  if (isSafari) hint.hidden = false;
+  var deferred = null;
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferred = e;
+    btn.hidden = false;
+  });
+  btn.addEventListener("click", function () {
+    if (!deferred) return;
+    btn.disabled = true;
+    try { deferred.prompt(); } catch (err) {}
+    var choice = deferred.userChoice;
+    if (choice && choice.then) {
+      choice.then(function (res) {
+        var accepted = res && res.outcome === "accepted";
+        deferred = null; btn.disabled = false;
+        if (accepted) { btn.hidden = true; hint.hidden = true; }
+      }, function () { deferred = null; btn.disabled = false; });
+    } else { deferred = null; btn.disabled = false; }
+  });
+  window.addEventListener("appinstalled", function () {
+    deferred = null; btn.hidden = true; hint.hidden = true;
+  });
 })();
 </script>
 <script>
