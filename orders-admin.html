@@ -27,7 +27,7 @@
     margin:0; background:var(--cream); color:var(--ink);
     font-family:"Almarai", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size:15px; line-height:1.65; -webkit-font-smoothing:antialiased;
-    padding-bottom:calc(24px + env(safe-area-inset-bottom));
+    padding-bottom:calc(92px + env(safe-area-inset-bottom));
   }
   svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 
@@ -141,6 +141,23 @@
   .acts button[disabled] { opacity:.5; }
 
   .empty { text-align:center; color:var(--muted); padding:34px 0; font-size:14px; }
+  /* ---------- bottom tab bar ---------- */
+  .tabbar {
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    display:flex; gap:6px;
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+    background:rgba(244,233,229,.97); backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+  }
+  .tabbar[hidden] { display:none; }
+  .tabbar__b {
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    border:0; background:transparent; color:var(--muted);
+    font-family:inherit; font-size:11.5px; font-weight:800;
+    padding:7px 4px; border-radius:14px; cursor:pointer;
+  }
+  .tabbar__b svg { width:22px; height:22px; }
+  .tabbar__b.is-on { color:var(--burgundy); background:rgba(91,18,32,.07); }
 </style>
 </head>
 <body>
@@ -167,10 +184,6 @@
     <div class="bar">
       <span class="bar__t">الأحدث فوق</span>
       <button class="bar__btn" id="reload" type="button">تحديث</button>
-    </div>
-    <div class="tabs2">
-      <button class="tabs2__b is-on" id="tabOrders" type="button">الطلبات</button>
-      <button class="tabs2__b" id="tabMsgs" type="button">الرسايل</button>
     </div>
     <div class="list" id="list"></div>
     <div class="list" id="msgs" hidden></div>
@@ -255,6 +268,7 @@
       }
       document.getElementById("gate").hidden = true;
       document.getElementById("app").hidden = false;
+      document.getElementById("tabbar").hidden = false;
       render(d.orders || []);
     });
   }
@@ -377,9 +391,10 @@
   var ua = navigator.userAgent || "";
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  if (isSafari) hint.hidden = false;
+  if (isSafari) { hint.hidden = false; btn.hidden = true; }
   var deferred = null;
   window.addEventListener("beforeinstallprompt", function (e) {
+    if (isSafari) return;
     e.preventDefault();
     deferred = e;
     btn.hidden = false;
@@ -407,5 +422,15 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 }
 </script>
+<nav class="tabbar" id="tabbar" aria-label="تنقل" hidden>
+  <button class="tabbar__b is-on" id="tabOrders" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 6.4h14.8M4.6 12h14.8M4.6 17.6h9.8"/></svg>
+    <span>الطلبات</span>
+  </button>
+  <button class="tabbar__b" id="tabMsgs" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 6.4h15.6v9.4H12l-4.6 3.6v-3.6H4.2z"/></svg>
+    <span>الرسايل</span>
+  </button>
+</nav>
 </body>
 </html>
