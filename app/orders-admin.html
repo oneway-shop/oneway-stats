@@ -670,6 +670,24 @@
   var close = document.getElementById("installClose");
   var hint = document.getElementById("installHint");
   if (!bar || !btn) return;
+
+  /* سيب سيرفس ووركر المسار الجديد بس */
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        var keep = location.origin + "/oneway-stats/app/";
+        var kill = rs.filter(function (r) { return (r.scope || "").indexOf(keep) !== 0; });
+        if (!kill.length) return;
+        return Promise.all(kill.map(function (r) { return r.unregister().catch(function () {}); })).then(function () {
+          var done = false;
+          try { done = sessionStorage.getItem("ow_app_sw_clean") === "1"; } catch (e) {}
+          if (done) return;
+          try { sessionStorage.setItem("ow_app_sw_clean", "1"); } catch (e) {}
+          location.reload();
+        });
+      }).catch(function () {});
+    }
+  } catch (e) {}
   var KEY = "ow_admin_install_hidden";
   var ua = navigator.userAgent || "";
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -678,6 +696,25 @@
   var deferred = null;
   function hidden() { return false; }
   function show() { if (standalone || hidden()) { bar.hidden = true; return; } bar.hidden = false; }
+  function steps() {
+    var list = isSafari
+      ? ["دوس على زر المشاركة (المربع اللي فيه سهم)", "انزل واختار «إضافة إلى الشاشة الرئيسية»", "دوس «إضافة»"]
+      : (/Android/i.test(ua)
+        ? ["دوس على ⋮ في كروم فوق", "اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»", "دوس «تثبيت»"]
+        : ["من قايمة المتصفح (⋮) اختار «تثبيت التطبيق»", "لو مش موجودة: «حفظ وإضافة» ← «تثبيت»"]);
+    var sh = document.getElementById("owSteps");
+    if (!sh) {
+      sh = document.createElement("div");
+      sh.id = "owSteps";
+      sh.style.cssText = "position:fixed;inset:0;z-index:90;background:rgba(30,8,12,.45);display:flex;align-items:flex-end";
+      sh.innerHTML = '<div style="background:#f7f1ea;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));width:100%;box-sizing:border-box;box-shadow:0 -12px 30px -20px #000"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><strong style="flex:1;color:#5B1220;font-size:15px">تثبيت التطبيق على الشاشة</strong><button id="owStepsX" type="button" style="border:0;background:transparent;color:#5B1220;font-size:22px;line-height:1;padding:2px 8px">×</button></div><ol id="owStepsList" style="margin:0;padding-inline-start:20px;color:#3b2b2e;font-size:13.5px;line-height:1.9"></ol><div style="margin-top:12px;font-size:12px;color:#7a6a6d">لو المتصفح بيقول التطبيق متثبت بالفعل، امسح التطبيق القديم من الشاشة الأول.</div></div>';
+      document.body.appendChild(sh);
+      sh.addEventListener("click", function (ev) { if (ev.target === sh || ev.target.id === "owStepsX") sh.remove(); });
+    }
+    var ul = document.getElementById("owStepsList");
+    ul.innerHTML = "";
+    list.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+  }
   if (standalone) { bar.hidden = true; return; }
   if (isSafari && hint) hint.textContent = "من زر المشاركة ← إضافة إلى الشاشة الرئيسية";
   window.addEventListener("beforeinstallprompt", function (e) {
@@ -699,7 +736,7 @@
       if (d.userChoice && d.userChoice.then) d.userChoice.then(function (r) { if (r && r.outcome === "accepted") bar.hidden = true; }, function () {});
       return;
     }
-    if (hint) hint.textContent = isSafari ? "من زر المشاركة ← إضافة إلى الشاشة الرئيسية" : (/Android/i.test(ua) ? "من كروم: دوس قائمة المتصفح ← تثبيت التطبيق." : "من قايمة المتصفح اختار تثبيت التطبيق.");
+        steps();
   });
   close.addEventListener("click", function () {
     bar.hidden = true;
