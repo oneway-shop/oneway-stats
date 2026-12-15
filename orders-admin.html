@@ -183,6 +183,17 @@
   .composer__in { flex:1; height:46px; border-radius:999px; border:1.5px solid var(--line); background:#fff; padding:0 16px; font-family:inherit; font-size:15px; color:var(--ink); }
   .composer__send { height:46px; padding:0 20px; border:0; border-radius:999px; background:var(--burgundy); color:#fbf1e9; font-family:inherit; font-weight:800; font-size:14px; cursor:pointer; }
   .composer__send[disabled] { opacity:.6; }
+  /* ---------- install bar ---------- */
+  .installbar { position:fixed; left:8px; right:8px; bottom:calc(74px + env(safe-area-inset-bottom)); z-index:40; display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:10px 12px; box-shadow:0 10px 26px -16px rgba(91,18,32,.7); }
+  .installbar[hidden] { display:none; }
+  .installbar__txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .installbar__txt strong { font-size:13px; color:var(--burgundy); }
+  .installbar__txt span { font-size:11.5px; color:var(--muted); }
+  .installbar__btn { flex:none; border:0; border-radius:999px; background:var(--burgundy); color:#fbf1e9; font-family:inherit; font-size:12.5px; font-weight:800; padding:9px 16px; cursor:pointer; }
+  .installbar__btn[disabled] { opacity:.55; }
+  .installbar__close { flex:none; border:0; background:transparent; color:var(--muted); font-size:18px; line-height:1; padding:4px 2px; cursor:pointer; }
+  .order--del { opacity:.72; }
+  .delmark { margin-top:8px; font-size:12px; font-weight:700; color:#9b2b20; background:#f8e2df; border-radius:10px; padding:6px 10px; text-align:center; }
 </style>
 </head>
 <body>
@@ -209,14 +220,19 @@
     <div class="bar">
       <span class="bar__t">الأحدث فوق</span>
       <button class="bar__btn" id="reload" type="button">تحديث</button>
+      <button class="bar__btn" id="logout" type="button">خروج</button>
     </div>
     <div class="list" id="list"></div>
     <div class="list" id="msgs" hidden></div>
     <div class="note" id="msg" hidden></div>
   </div>
-  <div class="install">
-    <button class="install__btn" id="installBtn" type="button" hidden>تثبيت التطبيق</button>
-    <p class="install__hint" id="iosHint" hidden>من زر المشاركة ← إضافة إلى الشاشة الرئيسية</p>
+  <div class="installbar" id="installBar" hidden>
+    <div class="installbar__txt">
+      <strong>ثبت «طلبات Oneway» على شاشتك</strong>
+      <span id="installHint">يفتح زي التطبيق، وأسرع في كل مرة.</span>
+    </div>
+    <button class="installbar__btn" id="installBtn" type="button">تثبيت</button>
+    <button class="installbar__close" id="installClose" type="button" aria-label="اقفل">×</button>
   </div>
 
 </div>
@@ -233,7 +249,7 @@
 </nav>
 <script>
 (function () {
-  var EP = "https://script.google.com/macros/s/AKfycbxgMJyo6wxcafB2pR-Zv6Fnnu6BbuKpyXw75n9rgcf8pA0J-TrCSRHupVQEB6Zpqlzuyw/exec";
+  var EP = "https://script.google.com/macros/s/AKfycbwpvyx208L8YDtuJ8RPMvz1mhYzcB7rSabgOtIqS344ryor6Z0F5MUr73maFx2cO0KMuA/exec";
   var STATES = ["اتسجل", "بيتجهز", "اتشحن", "اتسلم", "اتلغى"];
   var code = "";
   var cbId = 0;
@@ -278,12 +294,13 @@
       var items = (o.items || []).map(function (i) {
         return '<div class="item"><span>' + esc(i.n) + '</span><span class="item__q">× ' + i.q + '</span></div>';
       }).join("");
-      return '<article class="order" data-no="' + esc(o.no) + '">' +
+      return '<article class="order' + (o.del ? ' order--del' : '') + '" data-no="' + esc(o.no) + '">' +
         '<div class="order__top">' +
           '<div><div class="order__no" dir="ltr">' + esc(o.no) + '</div>' +
           '<div class="order__date">' + esc(o.t) + '</div></div>' +
           '<span class="pill" data-st="' + esc(o.st) + '">' + esc(o.st) + '</span>' +
         '</div>' +
+        (o.del ? '<div class="delmark">اتشال من العميل — ' + esc(o.del) + '</div>' : '') +
         '<div class="rows">' +
           '<div class="row"><span class="row__k">الاسم</span><span class="row__v">' + esc(o.n) + '</span></div>' +
           '<div class="row"><span class="row__k">التلفون</span><span class="row__v"><a class="tel" dir="ltr" href="tel:' + esc(o.ph) + '">' + esc(o.ph) + '</a></span></div>' +
@@ -322,7 +339,6 @@
     setNote(gerr, "");
     load().then(function () {
       document.getElementById("go").disabled = false;
-      try { sessionStorage.setItem("ow-admin-code", code); } catch (e) {}
     }).catch(function (e) {
       document.getElementById("go").disabled = false;
       if (e && e.kind === "code") setNote(gerr, "الكود غلط. اتأكد منه وجرب تاني.", "err");
@@ -534,46 +550,65 @@
     });
   });
 
-  try {
-    var saved = sessionStorage.getItem("ow-admin-code");
-    if (saved) { code = saved; document.getElementById("code").value = saved; load().catch(function () {}); }
-  } catch (e) {}
+  var lo = document.getElementById("logout");
+  if (lo) lo.addEventListener("click", function () {
+    code = "";
+    try { sessionStorage.removeItem("ow-admin-code"); } catch (e) {}
+    var ci = document.getElementById("code"); if (ci) ci.value = "";
+    var ap = document.getElementById("app"); if (ap) ap.hidden = true;
+    var tb = document.getElementById("tabbar"); if (tb) tb.hidden = true;
+    var gt = document.getElementById("gate"); if (gt) gt.hidden = false;
+  });
+  try { sessionStorage.removeItem("ow-admin-code"); } catch (e) {}
 })();
 </script>
 <script>
 (function () {
+  var bar = document.getElementById("installBar");
   var btn = document.getElementById("installBtn");
-  var hint = document.getElementById("iosHint");
-  if (!btn) return;
-  var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
-  if (standalone) { btn.hidden = true; hint.hidden = true; return; }
+  var close = document.getElementById("installClose");
+  var hint = document.getElementById("installHint");
+  if (!bar || !btn) return;
+  var KEY = "ow_admin_install_hidden";
   var ua = navigator.userAgent || "";
   var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  if (isSafari) { hint.hidden = false; btn.hidden = true; }
+  var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
   var deferred = null;
+  function hidden() { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
+  function show() { if (standalone || hidden()) { bar.hidden = true; return; } bar.hidden = false; }
+  if (standalone) { bar.hidden = true; return; }
+  if (isSafari && hint) hint.textContent = "من زر المشاركة ← إضافة إلى الشاشة الرئيسية";
   window.addEventListener("beforeinstallprompt", function (e) {
     if (isSafari) return;
     e.preventDefault();
     deferred = e;
-    btn.hidden = false;
-  });
-  btn.addEventListener("click", function () {
-    if (!deferred) return;
-    btn.disabled = true;
-    try { deferred.prompt(); } catch (err) {}
-    var choice = deferred.userChoice;
-    if (choice && choice.then) {
-      choice.then(function (res) {
-        var accepted = res && res.outcome === "accepted";
-        deferred = null; btn.disabled = false;
-        if (accepted) { btn.hidden = true; hint.hidden = true; }
-      }, function () { deferred = null; btn.disabled = false; });
-    } else { deferred = null; btn.disabled = false; }
+    if (hint) hint.textContent = "يفتح زي التطبيق، وأسرع في كل مرة.";
+    btn.disabled = false;
+    show();
   });
   window.addEventListener("appinstalled", function () {
-    deferred = null; btn.hidden = true; hint.hidden = true;
+    deferred = null; bar.hidden = true;
   });
+  btn.addEventListener("click", function (ev) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    if (deferred) {
+      var d = deferred; deferred = null;
+      try { d.prompt(); } catch (err) {}
+      if (d.userChoice && d.userChoice.then) d.userChoice.then(function (r) { if (r && r.outcome === "accepted") bar.hidden = true; }, function () {});
+      return;
+    }
+    if (hint) hint.textContent = isSafari ? "من زر المشاركة ← إضافة إلى الشاشة الرئيسية" : "التثبيت مش متاح هنا دلوقتي — جرّب من كروم.";
+  });
+  close.addEventListener("click", function () {
+    bar.hidden = true;
+    try { localStorage.setItem(KEY, "1"); } catch (e) {}
+  });
+  btn.disabled = !isSafari && !deferred;
+  setTimeout(function () {
+    if (!isSafari && !deferred) btn.disabled = true;
+    show();
+  }, 1200);
 })();
 </script>
 <script>
