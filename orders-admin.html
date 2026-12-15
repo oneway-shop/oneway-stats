@@ -711,43 +711,95 @@
   }, 1200);
 })();
 </script>
+
+
+<div id="updBar" hidden style="position:fixed;left:8px;right:8px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:#5B1220;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 10px 26px -16px rgba(0,0,0,.6);font-size:13.5px">
+  <span id="updTxt" style="flex:1">فيه تحديث جديد للتطبيق</span>
+  <button id="updBtn" type="button" style="border:0;border-radius:999px;background:#f7f1ea;color:#5B1220;font-family:inherit;font-weight:800;font-size:13px;padding:8px 16px;cursor:pointer">تحديث</button>
+  <button id="updX" type="button" aria-label="إغلاق" style="border:0;background:transparent;color:#fff;font-size:18px;line-height:1;padding:2px 4px;cursor:pointer">×</button>
+</div>
 <script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    var bar = document.getElementById("updBar"), btn = document.getElementById("updBtn"), x = document.getElementById("updX");
-    var waiting = null, hadController = !!navigator.serviceWorker.controller;
-    function showBar(w) { waiting = w || null; if (bar) bar.hidden = false; }
-    function hideBar() { waiting = null; if (bar) bar.hidden = true; }
-    if (x) x.addEventListener("click", function () { hideBar(); });
-    if (btn) btn.addEventListener("click", function () {
-      if (waiting) waiting.postMessage({ type: "SKIP_WAITING" });
-      setTimeout(function () { location.reload(); }, 300);
+(function () {
+  if (!("serviceWorker" in navigator)) return;
+  var reg = null, waiting = null, busy = false;
+  var hadController = !!navigator.serviceWorker.controller;
+  function el(id) { return document.getElementById(id); }
+  function show(msg) {
+    var bar = el("updBar"); if (!bar) return;
+    var t = el("updTxt");
+    if (t) t.textContent = msg || "فيه تحديث جديد للتطبيق";
+    bar.hidden = false;
+  }
+  function hide() { var b = el("updBar"); if (b) b.hidden = true; }
+  function setBusy(on, label) {
+    busy = !!on;
+    var btn = el("updBtn");
+    if (!btn) return;
+    btn.disabled = !!on;
+    btn.textContent = label || (on ? "بنجدد…" : "تحديث");
+  }
+  function hardReload() {
+    var p = (window.caches && caches.keys) ? caches.keys().then(function (ks) {
+      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+    }).catch(function () {}) : Promise.resolve();
+    Promise.resolve(p).then(function () { location.reload(); });
+  }
+  function doUpdate() {
+    if (busy) return;
+    setBusy(true, "بنجدد…");
+    var done = false;
+    function finish() { if (done) return; done = true; hardReload(); }
+    try { navigator.serviceWorker.addEventListener("controllerchange", finish); } catch (e) {}
+    var get = navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration() : Promise.resolve(reg);
+    Promise.resolve(get).then(function (r) {
+      reg = r || reg;
+      if (!reg) { finish(); return; }
+      var w = reg.waiting || waiting;
+      if (w) { try { w.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} }
+      var u = reg.update ? reg.update() : Promise.resolve();
+      return Promise.resolve(u).catch(function () {}).then(function () {
+        var w2 = reg.waiting || waiting;
+        if (w2) { try { w2.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} }
+        setTimeout(finish, 900);
+      });
+    }).catch(finish);
+    setTimeout(finish, 5000);
+  }
+  function bind() {
+    var btn = el("updBtn"), x = el("updX");
+    if (btn) btn.addEventListener("click", function (ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      doUpdate();
     });
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (!hadController) { hadController = true; return; }
-      showBar(null);
+    if (x) x.addEventListener("click", function (ev) {
+      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+      hide();
     });
-    navigator.serviceWorker.register("sw.js").then(function (reg) {
-      if (reg.waiting && navigator.serviceWorker.controller) showBar(reg.waiting);
-      reg.addEventListener("updatefound", function () {
-        var nw = reg.installing;
+    if (navigator.serviceWorker.controller) {
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (busy) return;
+        if (!hadController) { hadController = true; return; }
+        show("فيه تحديث جديد للتطبيق");
+      });
+    }
+    var get = navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
+    Promise.resolve(get).then(function (r) {
+      reg = r;
+      if (!r) return;
+      if (r.waiting) { waiting = r.waiting; show("فيه تحديث جديد للتطبيق"); }
+      r.addEventListener("updatefound", function () {
+        var nw = r.installing;
         if (!nw) return;
         nw.addEventListener("statechange", function () {
-          if (nw.state === "installed" && navigator.serviceWorker.controller) showBar(reg.waiting || nw);
+          if (nw.state === "installed" && navigator.serviceWorker.controller && !busy) show("فيه تحديث جديد للتطبيق");
         });
       });
-      setInterval(function () {
-        reg.update().catch(function () {});
-        if (bar && !bar.hidden && !waiting && !reg.waiting) hideBar();
-      }, 60000);
+      setInterval(function () { try { r.update(); } catch (e) {} }, 60000);
     }).catch(function () {});
-  });
-}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
+  else bind();
+})();
 </script>
-<div id="updBar" hidden style="position:fixed;left:8px;right:8px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:#5B1220;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 10px 26px -16px rgba(0,0,0,.6);font-size:13.5px">
-  <span style="flex:1">فيه تحديث جديد للتطبيق</span>
-  <button id="updBtn" type="button" style="border:0;border-radius:999px;background:#f7f1ea;color:#5B1220;font-family:inherit;font-weight:800;font-size:13px;padding:8px 16px">تحديث</button>
-  <button id="updX" type="button" aria-label="إغلاق" style="border:0;background:transparent;color:#fff;font-size:18px;line-height:1;padding:2px 4px">×</button>
-</div>
 </body>
 </html>
