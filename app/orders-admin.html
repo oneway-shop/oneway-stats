@@ -782,11 +782,11 @@
         show("فيه تحديث جديد للتطبيق");
       });
     }
-    var get = navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration() : Promise.resolve(null);
-    Promise.resolve(get).then(function (r) {
+    var regp = navigator.serviceWorker.register ? navigator.serviceWorker.register("sw.js") : Promise.resolve(null);
+    Promise.resolve(regp).then(function (r) {
       reg = r;
       if (!r) return;
-      if (r.waiting) { waiting = r.waiting; show("فيه تحديث جديد للتطبيق"); }
+      if (r.waiting && navigator.serviceWorker.controller) { waiting = r.waiting; show("فيه تحديث جديد للتطبيق"); }
       r.addEventListener("updatefound", function () {
         var nw = r.installing;
         if (!nw) return;
