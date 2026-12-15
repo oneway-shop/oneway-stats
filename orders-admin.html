@@ -238,20 +238,26 @@
   var code = "";
   var cbId = 0;
 
-  function api(params) {
+  function api(params, ms) {
     var qs = Object.keys(params).map(function (k) {
       return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
     }).join("&");
-    return fetch(EP + "?" + qs, {
-      method: "GET",
-      cache: "no-store",
-      redirect: "follow"
-    }).then(function (r) {
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 15000) : null;
+    var opts = { method: "GET", cache: "no-store", redirect: "follow" };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(EP + "?" + qs, opts).then(function (r) {
+      if (timer) { clearTimeout(timer); timer = null; }
       return r.text();
     }).then(function (t) {
       var d;
       try { d = JSON.parse(t); } catch (e) { var err = new Error("badjson"); err.kind = "server"; throw err; }
       return d;
+    }).catch(function (e) {
+      if (timer) { clearTimeout(timer); timer = null; }
+      var err = new Error(e && e.name === "AbortError" ? "timeout" : "net");
+      err.kind = err.message;
+      throw err;
     });
   }
 
@@ -422,6 +428,23 @@
     renderThread(c);
   }
 
+  function localStamp() {
+    var d = new Date();
+    var p = function (n) { return ("0" + n).slice(-2); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+
+  function pushLocal(ph, tx, stamp) {
+    for (var i = 0; i < CONV.length; i++) {
+      if (CONV[i].ph !== ph) continue;
+      var m = { from: "المحل", x: tx, t: stamp, ph: ph };
+      CONV[i].msgs.push(m);
+      CONV[i].last = m;
+      CONV[i].ts = parseT(stamp);
+      CONV[i].unread = 0;
+      break;
+    }
+  }
   function loadMsgs() {
     msgsBox.innerHTML = '<div class="empty">بنجيب الرسايل…</div>';
     api({ code: code, action: "messages" }).then(function (d) {
@@ -434,12 +457,15 @@
         OPEN_PH = null;
       }
       renderConvs();
-    }).catch(function () { msgsBox.innerHTML = '<div class="empty">مش قادر أجيب الرسايل</div>'; });
+    }).catch(function () {
+      msgsBox.innerHTML = '<div class="empty">مش قادر أجيب الرسايل — جرّب تاني<br><button class="thread__back" id="retryMsgs" type="button">إعادة</button></div>';
+    });
   }
 
   msgsBox.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
+    if (t.closest("#retryMsgs")) { loadMsgs(); return; }
     var back = t.closest("#thBack");
     if (back) { OPEN_PH = null; renderConvs(); return; }
     var conv = t.closest(".conv");
@@ -450,15 +476,23 @@
     var tx = (inp && inp.value ? inp.value : "").trim();
     if (!tx || !OPEN_PH) return;
     var ph = OPEN_PH;
-    send.disabled = true; send.textContent = "بنبعت…";
+    if (inp) inp.value = "";
+    var bubbles = document.getElementById("bubbles");
+    var tmp = document.createElement("div");
+    tmp.className = "bub bub--out";
+    tmp.innerHTML = esc(tx) + '<span class="bub__t">⏳ بتبعت…</span>';
+    if (bubbles) { bubbles.appendChild(tmp); tmp.scrollIntoView({ block: "end" }); }
+    send.disabled = true;
     api({ code: code, action: "reply", phone: ph, text: tx }).then(function (d) {
       if (!d || d.ok !== true) throw new Error("bad");
-      if (inp) inp.value = "";
-      send.disabled = false; send.textContent = "رد";
-      loadMsgs();
+      var stamp = localStamp();
+      tmp.innerHTML = esc(tx) + '<span class="bub__t">' + esc(stamp) + " ✓</span>";
+      pushLocal(ph, tx, stamp);
+      send.disabled = false;
     }).catch(function () {
-      send.disabled = false; send.textContent = "رد";
-      setNote(document.getElementById("msg"), "الرد مبعتش — جرب تاني", "net");
+      tmp.innerHTML = esc(tx) + '<span class="bub__t">✗ مبعتش — جرّب تاني</span>';
+      if (inp && !inp.value) inp.value = tx;
+      send.disabled = false;
     });
   });
 
