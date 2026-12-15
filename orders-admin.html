@@ -620,15 +620,15 @@
       if (d.userChoice && d.userChoice.then) d.userChoice.then(function (r) { if (r && r.outcome === "accepted") bar.hidden = true; }, function () {});
       return;
     }
-    if (hint) hint.textContent = isSafari ? "من زر المشاركة ← إضافة إلى الشاشة الرئيسية" : "التثبيت مش متاح هنا دلوقتي — جرّب من كروم.";
+    if (hint) hint.textContent = isSafari ? "من زر المشاركة ← إضافة إلى الشاشة الرئيسية" : (/Android/i.test(ua) ? "من كروم: دوس قائمة المتصفح ← تثبيت التطبيق." : "من قايمة المتصفح اختار تثبيت التطبيق.");
   });
   close.addEventListener("click", function () {
     bar.hidden = true;
     try { localStorage.setItem(KEY, "1"); } catch (e) {}
   });
-  btn.disabled = !isSafari && !deferred;
+  btn.disabled = false;
   setTimeout(function () {
-    if (!isSafari && !deferred) btn.disabled = true;
+    btn.disabled = false;
     show();
   }, 1200);
 })();
