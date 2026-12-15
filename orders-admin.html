@@ -181,6 +181,8 @@
   .bub__t { display:block; font-size:10.5px; opacity:.65; margin-top:4px; }
   .bub__img { display:block; max-width:100%; border-radius:12px; margin-bottom:4px; }
   .bub__del { float:left; border:0; background:transparent; color:inherit; opacity:.55; font-size:15px; line-height:1; padding:0 2px; cursor:pointer; }
+  .bub__tick { font-size:10px; opacity:.9; }
+  .bub__tick--read { color:#7dd3a0; }
   .composer { display:flex; gap:8px; padding:8px 2px 4px; }
   .composer__in { flex:1; height:46px; border-radius:999px; border:1.5px solid var(--line); background:#fff; padding:0 16px; font-family:inherit; font-size:15px; color:var(--ink); }
   .composer__send { height:46px; padding:0 20px; border:0; border-radius:999px; background:var(--burgundy); color:#fbf1e9; font-family:inherit; font-weight:800; font-size:14px; cursor:pointer; }
@@ -253,7 +255,7 @@
 </nav>
 <script>
 (function () {
-  var EP = "https://script.google.com/macros/s/AKfycbzzq4Yw2QwVg-DjM3QbfZ4hLL9PVN-738RqICQL_MriKRS6IRGelFPLz6-FfUks1Vm8yQ/exec";
+  var EP = "https://script.google.com/macros/s/AKfycbztvpCDUwfgdMuQZwIVeRcjtVgeGMeaSfYQ6VBJ47fEXY6m4WBauKFcxFFeBklD8BAkkw/exec";
   var STATES = ["اتسجل", "بيتجهز", "اتشحن", "اتسلم", "اتلغى"];
   var code = "";
   var cbId = 0;
@@ -372,6 +374,7 @@
 
   var CONV = [];
   var OPEN_PH = null;
+  var IMG_CACHE = {};
 
   function parseT(t) {
     var x = String(t || "").replace(/\./, ":");
@@ -433,16 +436,33 @@
       '<div class="bubbles" id="bubbles">' + c.msgs.map(function (m) {
         var mine = m.from === "المحل";
         var bx = esc(m.x), im = String(m.x || "").match(/^\[img\]\s*(\S+)/);
-        if (im) bx = '<img class="bub__img" src="' + esc(im[1]) + '" alt="صورة" loading="lazy">';
+        if (im) {
+          var tok = im[1];
+          bx = /^https?:/i.test(tok)
+            ? '<img class="bub__img" src="' + esc(tok) + '" alt="صورة" loading="lazy">'
+            : '<img class="bub__img" data-att="' + esc(tok) + '" alt="صورة" loading="lazy">';
+        }
         var delb = m.i ? '<button type="button" class="bub__del" data-del-row="' + esc(m.i) + '" aria-label="امسح">×</button>' : "";
+        var tick = mine ? (m.rd ? ' <span class="bub__tick bub__tick--read">✓✓</span>' : (m.dl ? ' <span class="bub__tick">✓✓</span>' : ' <span class="bub__tick">✓</span>')) : "";
         return '<div class="bub ' + (mine ? "bub--out" : "bub--in") + '">' + bx + delb +
-          '<span class="bub__t">' + esc(shortTime(m.t)) + '</span></div>';
+          '<span class="bub__t">' + esc(shortTime(m.t)) + tick + '</span></div>';
       }).join("") + '</div>' +
       '<div class="composer"><input class="composer__in" id="thIn" type="text" placeholder="اكتب رد…">' +
       '<button class="composer__send" id="thSend" type="button">رد</button></div>' +
     '</div>';
     var b = document.getElementById("bubbles");
-    if (b) b.scrollIntoView({ block: "end" });
+    if (b) {
+      Array.prototype.forEach.call(b.querySelectorAll("img[data-att]"), function (img) {
+        var id = img.getAttribute("data-att");
+        if (!id) return;
+        if (IMG_CACHE[id]) { img.src = IMG_CACHE[id]; return; }
+        api({ code: code, action: "img", id: id }).then(function (d) {
+          if (d && d.ok && d.uri) { IMG_CACHE[id] = d.uri; img.src = d.uri; }
+        }).catch(function () {});
+      });
+      b.scrollIntoView({ block: "end" });
+    }
+    if (c.ph) api({ code: code, action: "seen", phone: c.ph }).catch(function () {});
   }
 
   function openThread(ph) {
