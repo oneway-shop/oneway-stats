@@ -730,13 +730,12 @@
   });
   btn.addEventListener("click", function (ev) {
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-    if (deferred) {
-      var d = deferred; deferred = null;
+    var d = deferred; deferred = null;
+    if (d) {
       try { d.prompt(); } catch (err) {}
       if (d.userChoice && d.userChoice.then) d.userChoice.then(function (r) { if (r && r.outcome === "accepted") bar.hidden = true; }, function () {});
-      return;
     }
-        steps();
+    steps();
   });
   close.addEventListener("click", function () {
     bar.hidden = true;
@@ -826,7 +825,7 @@
         var nw = r.installing;
         if (!nw) return;
         nw.addEventListener("statechange", function () {
-          if (nw.state === "installed" && navigator.serviceWorker.controller && !busy) show("فيه تحديث جديد للتطبيق");
+          if (false) show("");
         });
       });
       setInterval(function () { try { r.update(); } catch (e) {} }, 60000);
