@@ -694,8 +694,9 @@
   var isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
   var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
   var deferred = null;
+  var installedAlready = false;
   function hidden() { return false; }
-  function show() { if (standalone || hidden()) { bar.hidden = true; return; } bar.hidden = false; }
+  function show() { if (standalone || installedAlready || hidden()) { bar.hidden = true; return; } bar.hidden = false; }
   function steps() {
     var list = isSafari
       ? ["دوس على زر المشاركة (المربع اللي فيه سهم)", "انزل واختار «إضافة إلى الشاشة الرئيسية»", "دوس «إضافة»"]
@@ -716,6 +717,13 @@
     list.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
   }
   if (standalone) { bar.hidden = true; return; }
+  try {
+    if (navigator.getInstalledRelatedApps) {
+      navigator.getInstalledRelatedApps().then(function (apps) {
+        if (apps && apps.length) { installedAlready = true; bar.hidden = true; }
+      }).catch(function () {});
+    }
+  } catch (e) {}
   if (isSafari && hint) hint.textContent = "من زر المشاركة ← إضافة إلى الشاشة الرئيسية";
   window.addEventListener("beforeinstallprompt", function (e) {
     if (isSafari) return;
@@ -749,90 +757,13 @@
 </script>
 
 
-<div id="updBar" hidden style="position:fixed;left:8px;right:8px;bottom:calc(140px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:#5B1220;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 10px 26px -16px rgba(0,0,0,.6);font-size:13.5px">
-  <span id="updTxt" style="flex:1">فيه تحديث جديد للتطبيق</span>
-  <button id="updBtn" type="button" style="border:0;border-radius:999px;background:#f7f1ea;color:#5B1220;font-family:inherit;font-weight:800;font-size:13px;padding:8px 16px;cursor:pointer">تحديث</button>
-  <button id="updX" type="button" aria-label="إغلاق" style="border:0;background:transparent;color:#fff;font-size:18px;line-height:1;padding:2px 4px;cursor:pointer">×</button>
-</div>
+
 <script>
 (function () {
   if (!("serviceWorker" in navigator)) return;
-  var reg = null, waiting = null, busy = false;
-  var hadController = !!navigator.serviceWorker.controller;
-  function el(id) { return document.getElementById(id); }
-  function show(msg) {
-    var bar = el("updBar"); if (!bar) return;
-    var t = el("updTxt");
-    if (t) t.textContent = msg || "فيه تحديث جديد للتطبيق";
-    bar.hidden = false;
-  }
-  function hide() { var b = el("updBar"); if (b) b.hidden = true; }
-  function setBusy(on, label) {
-    busy = !!on;
-    var btn = el("updBtn");
-    if (!btn) return;
-    btn.disabled = !!on;
-    btn.textContent = label || (on ? "بنجدد…" : "تحديث");
-  }
-  function hardReload() {
-    var p = (window.caches && caches.keys) ? caches.keys().then(function (ks) {
-      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
-    }).catch(function () {}) : Promise.resolve();
-    Promise.resolve(p).then(function () { location.reload(); });
-  }
-  function doUpdate() {
-    if (busy) return;
-    setBusy(true, "بنجدد…");
-    var done = false;
-    function finish() { if (done) return; done = true; hardReload(); }
-    try { navigator.serviceWorker.addEventListener("controllerchange", finish); } catch (e) {}
-    var get = navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration() : Promise.resolve(reg);
-    Promise.resolve(get).then(function (r) {
-      reg = r || reg;
-      if (!reg) { finish(); return; }
-      var w = reg.waiting || waiting;
-      if (w) { try { w.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} }
-      var u = reg.update ? reg.update() : Promise.resolve();
-      return Promise.resolve(u).catch(function () {}).then(function () {
-        var w2 = reg.waiting || waiting;
-        if (w2) { try { w2.postMessage({ type: "SKIP_WAITING" }); } catch (e) {} }
-        setTimeout(finish, 900);
-      });
-    }).catch(finish);
-    setTimeout(finish, 5000);
-  }
-  function bind() {
-    var btn = el("updBtn"), x = el("updX");
-    if (btn) btn.addEventListener("click", function (ev) {
-      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-      doUpdate();
-    });
-    if (x) x.addEventListener("click", function (ev) {
-      if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-      hide();
-    });
-    if (navigator.serviceWorker.controller) {
-      navigator.serviceWorker.addEventListener("controllerchange", function () {
-        hadController = true;
-      });
-    }
-    var regp = navigator.serviceWorker.register ? navigator.serviceWorker.register("sw.js") : Promise.resolve(null);
-    Promise.resolve(regp).then(function (r) {
-      reg = r;
-      if (!r) return;
-      if (r.waiting && navigator.serviceWorker.controller) { waiting = r.waiting; show("فيه تحديث جديد للتطبيق"); }
-      r.addEventListener("updatefound", function () {
-        var nw = r.installing;
-        if (!nw) return;
-        nw.addEventListener("statechange", function () {
-          if (false) show("");
-        });
-      });
-      setInterval(function () { try { r.update(); } catch (e) {} }, 60000);
-    }).catch(function () {});
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
-  else bind();
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
 })();
 </script>
 </body>
